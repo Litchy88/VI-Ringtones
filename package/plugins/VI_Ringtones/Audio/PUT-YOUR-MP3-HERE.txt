@@ -1,0 +1,7 @@
+Put your own files in this folder, with these exact names:
+
+Jason.mp3         Jason's ringtone (first 60 seconds are used)
+Lucia.mp3         Lucia's ringtone (first 60 seconds are used)
+Notification.mp3  text message sound for both (first 5 seconds are used)
+
+Close the game before changing them.

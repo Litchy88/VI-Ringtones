@@ -1,0 +1,15 @@
+VI RINGTONES 1.0.0 - Windows x64 - Single player
+Made for GTA VI build 1.0.2.1 and VISE 0.9.1. The game, VODKA and VISE are not bundled.
+No music is bundled: use your own MP3 files.
+
+1. Close the game and VODKA.
+2. Copy the "plugins" folder into the folder that contains vodka.exe.
+   Updating? Keep your own config.ini and your MP3 files.
+3. Put Jason.mp3, Lucia.mp3 and Notification.mp3 in plugins/VI_Ringtones/Audio.
+   All three are optional.
+4. Launch the game. On the phone: Settings, Ringtone, last line,
+   "Sonnerie personnalisee" (this name is in French in every language).
+   Do it once with Jason and once with Lucia. Numpad 9 does the same.
+
+Uninstall: close the game and VODKA, then delete plugins/VI_Ringtones.asi
+and the plugins/VI_Ringtones folder. Back up your MP3 files first.
