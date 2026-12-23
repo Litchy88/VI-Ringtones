@@ -1,6 +1,6 @@
 # 📱 VI Ringtones — v1.0.0
 
-[![Discord](https://img.shields.io/badge/Discord-Join%20our%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/nSXJh7j5D)
+[![Discord](https://img.shields.io/badge/Discord-Join%20our%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/y5n4WAd8M)
 
 **Your own ringtones in GTA VI: one for Jason, one for Lucia, and your own text message sound. Powered by VODKA and VISE.**
 
@@ -107,7 +107,7 @@ Automated tests run the mod against a simulated game. They do not replace real g
 
 ## 💬 Join our Discord Community
 
-Questions, ideas or bugs? Join us on [Discord] "https://discord.gg/4bszEHaT4P"
+Questions, ideas or bugs? Join us on [Discord](https://discord.gg/y5n4WAd8M)
 
 ## 🐛 Bug Reports
 
