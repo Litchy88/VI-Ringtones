@@ -107,7 +107,7 @@ Automated tests run the mod against a simulated game. They do not replace real g
 
 ## 💬 Join our Discord Community
 
-Questions, ideas or bugs? Join us on [Discord](https://discord.gg/nSXJh7j5D)!
+Questions, ideas or bugs? Join us on [Discord]([[https://discord.gg/nSXJh7j5D)
 
 ## 🐛 Bug Reports
 
