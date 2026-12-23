@@ -1,4 +1,4 @@
-# 📱 VI Ringtones — v1.0.0
+# 📱 VI Ringtones — v1.1.1
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20our%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/y5n4WAd8M)
 
@@ -21,6 +21,10 @@ VI Ringtones adds a new line to the in-game phone's ringtone menu. Pick it, and 
 - Your own MP3 when a text message arrives.
 - Separate volume, and can be turned off.
 
+### 🎮 DualSense Speaker
+
+- With VODKA 0.9.2 or newer, your sounds also play on the controller's speaker, like the game's own ringtones.
+
 ### 🔊 Automatic Volume
 
 - Quiet and loud MP3 files are brought to a similar level.
@@ -38,8 +42,8 @@ VI Ringtones adds a new line to the in-game phone's ringtone menu. Pick it, and 
 |---|---|
 | Operating system | Windows x64 |
 | GTA VI | build 1.0.2.1 only |
-| VODKA | tested in game with 0.9.0 |
-| VISE | 0.9.1 (tested in game) |
+| VODKA | tested in game with 0.9.2 |
+| VISE | tested in game with 0.9.7 |
 
 On another game build, the mod stays inactive and says so in `vise.log`.
 
@@ -47,7 +51,7 @@ On another game build, the mod stays inactive and says so in `vise.log`.
 
 ## 📥 Installation
 
-1. Download `VI-Ringtones-1.0.0.zip` from the [Releases](https://github.com/Litchy88/VI-Ringtones/releases) section.
+1. Download `VI-Ringtones-1.1.1.zip` from the [Releases](https://github.com/Litchy88/VI-Ringtones/releases) section.
 2. Close the game and VODKA completely.
 3. Extract the archive and copy the `plugins` folder into your main VODKA directory, next to `vodka.exe`.
 4. Put your MP3 files in `plugins/VI_Ringtones/Audio`, with these exact names:
@@ -85,10 +89,13 @@ Edit `plugins/VI_Ringtones/config.ini` while the game is closed:
 
 The mod also saves each character's choice in this file.
 
+Both volumes can also be changed in game from [Atlas Menu](https://github.com/Litchy88/Atlas-Menu), an optional shared menu.
+
 ## 🧪 Testing
 
-Played on the developer's PC with VODKA 0.9.0 and VISE 0.9.1:
+Played on the developer's PC. Version 1.0.0 and earlier were played with VODKA 0.9.0 and VISE 0.9.1:
 
+- **Version 1.1.1:** automated tests only so far for the DualSense speaker. Version 1.1.0 was played with VODKA 0.9.2 and VISE 0.9.7, with the custom ringtone and Lucia.
 - **Version 1.0.0:** the menu line, a game ringtone and the custom ringtone, with Lucia.
 - **Development versions:** the menu and custom ringtones with both characters, one incoming call with each, and text messages with Lucia.
 
@@ -107,7 +114,7 @@ Automated tests run the mod against a simulated game. They do not replace real g
 
 ## 💬 Join our Discord Community
 
-Questions, ideas or bugs? Join us on [Discord](https://discord.gg/y5n4WAd8M)
+Questions, ideas or bugs? Join us on [Discord](https://discord.gg/y5n4WAd8M)!
 
 ## 🐛 Bug Reports
 

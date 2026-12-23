@@ -4,9 +4,10 @@ VI RINGTONES - CREDITS AND THIRD-PARTY LICENSES
   follows its append_phone_contact.
 - GTA-VI-Spotify-Radio 0.3.3 (c4k3ss), https://github.com/c4k3ss/GTA-VI-Spotify-Radio:
   audio player addresses and the way samples are written into the game's mixer.
+- VODKA 0.9.2: the way its DualSense speaker works was read in its public source. No code was copied.
 - Ringtone6 (Daimy), https://github.com/itzdaimy/Ringtone6: ringtone identifiers.
 
-All three are under the MIT license, reproduced below.
+VISE, GTA-VI-Spotify-Radio and Ringtone6 are under the MIT license, reproduced below.
 
 ================ VISE ================
 MIT License

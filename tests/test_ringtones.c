@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/vise.h"
+#include "../src/atlas_link.h"
 #define CHECK(c) do { if (!(c)) { printf("ECHEC ligne %d: %s\n", __LINE__, #c); return 1; } } while (0)
 #define STOCK 0.125f
 #define TEXT_KEY 464
@@ -412,6 +413,13 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 375; i++) { BLOCK(bed); for (int k = 0; k < 256; k++) { float v = mixed[0][k] - STOCK; if ((v < 0) != (prev < 0)) zero++; prev = v; CHECK(mixed[1][k] == STOCK); } if (i == 200) CHECK(LOUD() > 0.02f && LOUD() < 0.5f); }
       CHECK(zero > 1740 && zero < 1790); // 441 Hz pendant 2 s, ajouté au son du jeu
       order(bank_stop, 3, 0); BLOCK(bed); CHECK(LOUD() > 0.01f); // arrêt d'un autre son
+      // Manette (VODKA 0.9.2) : ce que le mod ajoute à la sortie générale va aussi dans le groupe mono « Pad », une seule fois par bloc.
+      { static uint8_t pad[0x820]; static float small[256], both[2][256]; p32(pad + 0x810, 0x4a0cad48); p32(pad + 0x7d0, 1); p64(pad + 0x670, (uintptr_t)small);
+        for (int i = 0; i < 4; i++) { BLOCK(bed); memcpy(both, mixed, sizeof both); for (int k = 0; k < 256; k++) small[k] = 0.25f; CHECK(run_group(pad) == group_runs);
+          if (i) for (int k = 0; k < 256; k++) CHECK(fabsf(small[k] - 0.25f - (both[0][k] - STOCK) - (both[1][k] - STOCK)) < 1e-5f); }
+        CHECK(LOUD() > 0.01f); memset(small, 0, sizeof small); run_group(pad); for (int k = 0; k < 256; k++) CHECK(small[k] == 0);
+        Sleep(100); CHECK(strstr(said, "canal trouve"));
+        BLOCK(bed); p64(pad + 0x670, 0); run_group(pad); p64(pad + 0x670, (uintptr_t)small); p32(pad + 0x7d0, 0); run_group(pad); for (int k = 0; k < 256; k++) CHECK(small[k] == 0); }
       order(bank_stop, 7, 0); BLOCK(bed); CHECK(fabsf(mixed[0][255] - STOCK) < 0.002f); BLOCK(bed); CHECK(LOUD() == 0); // coupe sans claquer
       // Appel sans ces ordres : le lecteur du jeu suffit ; il est rendu muet pour ne pas jouer deux fois.
       player(a, 0, 432000, -2.0f); audio(a); BLOCK(bed); BLOCK(bed); CHECK(LOUD() > 0); audio(a); CHECK(peak(0) == 0); tick(40); BLOCK(bed); BLOCK(bed); CHECK(LOUD() == 0);
@@ -470,7 +478,34 @@ int main(int argc, char **argv) {
       // Sans MP3 de sonnerie, le son des messages marche quand même.
       CHECK(DeleteFileA(mp3) && DeleteFileA(other_mp3)); RESTART();
       int had = bank_plays; BLOCK(bed); order(bank_make, 3, 0x175d347a); order(bank_play, 7, 0); BLOCK(bed); CHECK(LOUD() > 0 && bank_plays == had);
-      order(bank_make, 4, 0x5f82227d); order(bank_play, 7, 0); for (int i = 0; i < 1000; i++) BLOCK(bed); CHECK(LOUD() == 0 && bank_plays == had + 1); }
+      order(bank_make, 4, 0x5f82227d); order(bank_play, 7, 0); for (int i = 0; i < 1000; i++) BLOCK(bed); CHECK(LOUD() == 0 && bank_plays == had + 1);
+      // Atlas Menu : les deux volumes, appliqués tout de suite et enregistrés sans rien perdre d'autre.
+      wchar_t label[48], v[32]; const atlas_link *k;
+      #define LINK() do { atlas_link_fn get = (atlas_link_fn)(void *)GetProcAddress(m, "atlas_link_v1"); k = get ? get() : NULL; CHECK(k && k->size == sizeof *k && k->rows == 2 && !k->busy()); } while (0)
+      #define SAYS(i, en, text) (!k->row(i, en, label, v) && !wcscmp(v, text))
+      LINK(); CHECK(!wcscmp(k->name[0], L"Sonneries") && !wcscmp(k->name[1], L"Ringtones"));
+      CHECK(SAYS(0, 0, L"son du jeu") && !wcscmp(label, L"Volume de la sonnerie") && SAYS(0, 1, L"game sound") && !wcscmp(label, L"Ringtone volume")); // aucun MP3 de sonnerie
+      CHECK(!k->turn(0, 1, 0) && SAYS(0, 0, L"son du jeu") && SAYS(1, 1, L"50 %") && !wcscmp(label, L"Message volume"));
+      CHECK(!k->turn(1, -1, 0) && SAYS(1, 0, L"45 %") && !wcscmp(label, L"Volume des messages")); k->turn(1, 0, 0); k->turn(2, 1, 0); k->turn(-1, 1, 0); CHECK(SAYS(1, 0, L"45 %"));
+      Sleep(1300); CHECK(GetPrivateProfileIntA("Audio", "NotificationVolume", 9, ini) == 45);
+      down(&h); { atlas_link_fn get = (atlas_link_fn)(void *)GetProcAddress(m, "atlas_link_v1"); CHECK(!get()); }
+      // Fichier du joueur : Volume=100, pas de NotificationVolume. Baisser la sonnerie ne doit pas baisser les messages au prochain lancement.
+      CHECK(write_wav(mp3, 441) && WritePrivateProfileStringA("Audio", "Volume", "100", ini) && WritePrivateProfileStringA("Audio", "NotificationVolume", NULL, ini) && WritePrivateProfileStringA("Audio", "PersonnaliseeLucia", "1", ini));
+      RESTART(); LINK(); CHECK(SAYS(0, 0, L"100 %") && SAYS(1, 0, L"100 %")); k->turn(0, 1, 0); CHECK(SAYS(0, 0, L"100 %"));
+      float before = 0, after = 0; BLOCK(bed); order(bank_make, 3, 0x175d347a); order(bank_play, 7, 0);
+      for (int i = 0; i < 900; i++) { if (i == 450) for (int n = 0; n < 10; n++) k->turn(1, -1, 1); BLOCK(bed); if (i > 380 && i < 450) before = fmaxf(before, LOUD()); if (i > 500 && i < 600) after = fmaxf(after, LOUD()); }
+      CHECK(SAYS(1, 0, L"50 %") && before > 0.02f && fabsf(after / before - 0.5f) < 0.03f); for (int n = 0; n < 10; n++) k->turn(1, 1, 1);
+      for (int n = 0; n < 8; n++) k->turn(0, -1, 1);
+      CHECK(SAYS(0, 0, L"60 %") && SAYS(1, 0, L"100 %")); Sleep(1300);
+      #define KEY(name) (int)GetPrivateProfileIntA("Audio", name, 999, ini)
+      CHECK(KEY("Volume") == 60 && KEY("NotificationVolume") == 100 && KEY("FadeMs") == 3000 && KEY("Personnalisee") == 0 && KEY("PersonnaliseeJason") == 1 && KEY("PersonnaliseeLucia") == 1);
+      for (int n = 0; n < 30; n++) k->turn(0, -1, 1);
+      CHECK(SAYS(0, 0, L"0 %")); k->turn(0, 1, 0); down(&h); CHECK(KEY("Volume") == 5); // arrêt avant la seconde : enregistré quand même
+      // Son des messages coupé par le joueur : ne rien écrire à sa place.
+      CHECK(WritePrivateProfileStringA("Audio", "NotificationVolume", NULL, ini) && WritePrivateProfileStringA("Audio", "CustomNotifications", "0", ini));
+      FreeLibrary(m); m = LoadLibraryA(argv[1]); CHECK(m); init = (void *)GetProcAddress(m, "vise_plugin_init"); down = (void *)GetProcAddress(m, "vise_plugin_shutdown"); said[0] = 0; CHECK(init(&h, &info) == VISE_OK);
+      for (int i = 0; i < 100 && !strstr(said, "Jason.mp3 charge"); i++) Sleep(50);
+      Sleep(100); LINK(); CHECK(SAYS(1, 0, L"son du jeu")); k->turn(1, 1, 0); k->turn(0, 1, 0); Sleep(1300); CHECK(KEY("Volume") == 10 && KEY("NotificationVolume") == 999); }
     down(&h);
     puts("OK"); return 0;
 }

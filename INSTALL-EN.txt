@@ -1,5 +1,5 @@
-VI RINGTONES 1.0.0 - Windows x64 - Single player
-Made for GTA VI build 1.0.2.1 and VISE 0.9.1. The game, VODKA and VISE are not bundled.
+VI RINGTONES 1.1.1 - Windows x64 - Single player
+Made for GTA VI build 1.0.2.1 . Tested with VISE 0.9.7. The game, VODKA and VISE are not bundled.
 No music is bundled: use your own MP3 files.
 
 1. Close the game and VODKA.

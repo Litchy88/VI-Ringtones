@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+
+- With VODKA 0.9.2 or newer, custom sounds also play on the DualSense speaker.
+
+## 1.1.0 (not released separately)
+
+- Ringtone and text message volumes can be changed from Atlas Menu, an optional shared menu.
+
 ## 1.0.0 (2026-12-22)
 
 First public release.

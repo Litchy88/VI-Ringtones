@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "vise.h"
+#include "atlas_link.h"
 
 #define VIEW(s) (vise_str_view_t){s, sizeof(s) - 1}
 #define GAME_STAMP 0x6AF783D4u // jeu 1.0.2.1
@@ -22,6 +23,7 @@
 #define RELAUNCH 190 // une seconde : trou toléré quand le jeu relance la sonnerie à notre demande
 #define MAX_FRAMES (48000u * 60) // shortcut: 60 s de MP3 au plus, à augmenter si un appel sonne plus longtemps
 #define BED 0xc990c3a7 // nom haché de « Bed Channels », groupe de mixage de sortie du jeu
+#define PAD 0x4a0cad48 // nom haché de « Pad », groupe mono que VODKA 0.9.2 crée pour le haut-parleur de la DualSense
 #define ORDER_MAX 8440 // 45 s : un ordre « joue » jamais suivi d'un arrêt ne sonne pas sans fin
 #define TAPE 940 // blocs retenus par sonnerie du jeu : 5 s, un aperçu en dure 4
 #define HALF 94 // une demi-seconde, durée minimale à rejouer
@@ -53,9 +55,10 @@ static float *volatile pcm[2]; // jamais libérés : le fil audio peut encore le
 static uint32_t frames[2];
 static float *volatile note_pcm; // son des messages ; comme pcm, jamais libéré
 static uint32_t note_frames;
-static float note_volume;
+static volatile float note_volume; // comme volume : lu par le fil audio, sans attente
 static volatile LONG notes;
-static float volume;
+static volatile float volume;
+static volatile LONG turned; // heure du dernier volume changé par Atlas Menu, 0 = rien à enregistrer
 static volatile LONG chosen[2], who, spotted, stopping; // choix de chaque personnage, personnage joué
 static volatile LONG known[NRINGS], relaunched, heard, owner, started[NRINGS], tune[NRINGS], last[NRINGS];
 static volatile LONG order, order_tick, orders, ringing, rang, bed_tick, bed_channels, starts, order_ring, alive[NRINGS], taken, broken, rescues; // ordre du jeu en cours (numéro du son + 1), sortie générale
@@ -225,8 +228,27 @@ static void mix(uint8_t *g) {
     }
     level = on ? volume * DIRECT : 0;
 }
+// Le jeu envoie ses sonneries dans « Pad » avant la sortie générale : ce que le mod ajoute à celle-ci doit y aller aussi.
+static volatile LONG pad_seen; // sans ce groupe, aucun travail en plus
+static void mix_pad(uint8_t *g) {
+    static float before[2][FRAMES], extra[FRAMES];
+    static int ready;
+    uint32_t name = r32(g + 0x810), channels = r32(g + 0x7d0);
+    float *left = (float *)rptr(g + 0x670), *right = (float *)rptr(g + 0x678);
+    if (name == PAD) {
+        if (!pad_seen) pad_seen = 1;
+        if (ready && channels && left) for (int k = 0; k < FRAMES; k++) left[k] += extra[k];
+        ready = 0;
+    } else if (name == BED && pad_seen && (int32_t)channels >= 2 && left && right) {
+        memcpy(before[0], left, sizeof before[0]);
+        memcpy(before[1], right, sizeof before[1]);
+        mix(g);
+        for (int k = 0; k < FRAMES; k++) extra[k] = left[k] - before[0][k] + right[k] - before[1][k]; // le jeu y joue aussi deux fois plus fort
+        ready = 1;
+    } else mix(g);
+}
 static uint64_t group_hook(uint8_t *g) {
-    if (g) mix(g);
+    if (g) mix_pad(g);
     return process_group(g);
 }
 
@@ -685,6 +707,42 @@ static void VISE_CALL find_person(void *unused, double dt) {
     InterlockedExchange(&spotted, 1);
 }
 
+// Atlas Menu : les deux volumes. Sans son chargé, rien à régler : le jeu joue le sien.
+static int link_row(int i, int language, wchar_t label[48], wchar_t value[32]) {
+    static const wchar_t *const LABEL[2][2] = {{L"Volume de la sonnerie", L"Ringtone volume"}, {L"Volume des messages", L"Message volume"}};
+    label[0] = value[0] = 0;
+    if (i < 0 || i > 1) return 0;
+    wcscpy(label, LABEL[i][!!language]);
+    if (i ? !!note_pcm : pcm[0] || pcm[1]) _snwprintf(value, 32, L"%d %%", (int)lroundf((i ? note_volume : volume) * 100));
+    else wcscpy(value, language ? L"game sound" : L"son du jeu");
+    return 0;
+}
+static int link_turn(int i, int way, int repeat) {
+    (void)repeat;
+    if (i < 0 || i > 1 || !way || !(i ? !!note_pcm : pcm[0] || pcm[1])) return 0;
+    volatile float *v = i ? &note_volume : &volume;
+    int percent = (int)lroundf(*v * 100) + (way < 0 ? -5 : 5);
+    *v = (percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100.0f;
+    InterlockedExchange(&turned, (LONG)(GetTickCount() | 1));
+    return 0;
+}
+static int link_busy(void) { return 0; }
+__declspec(dllexport) const atlas_link *atlas_link_v1(void) {
+    static const atlas_link link = {sizeof link, {L"Sonneries", L"Ringtones"}, 2, link_row, link_turn, link_busy};
+    return worker ? &link : NULL;
+}
+static void save_volumes(void) {
+    wchar_t text[16];
+    InterlockedExchange(&turned, 0);
+    _snwprintf(text, 16, L"%d", (int)lroundf(volume * 100));
+    BOOL ok = WritePrivateProfileStringW(L"Audio", L"Volume", text, config);
+    if (note_pcm) { // sans cette clé, les messages suivraient le volume de la sonnerie au prochain lancement
+        _snwprintf(text, 16, L"%d", (int)lroundf(note_volume * 100));
+        ok = WritePrivateProfileStringW(L"Audio", L"NotificationVolume", text, config) && ok;
+    }
+    say(ok ? VISE_LOG_INFO : VISE_LOG_WARN, ok ? "[VI Ringtones] volumes enregistres" : "[VI Ringtones] volumes non enregistres dans config.ini");
+}
+
 static DWORD WINAPI run(void *unused) {
     (void)unused;
     LONG saved[2] = {chosen[0], chosen[1]}, played = -1, seen_notes = 0, shown = 0, begun = 0, saved_rings = 0;
@@ -693,6 +751,10 @@ static DWORD WINAPI run(void *unused) {
     for (int i = 0; i < 2 * NRINGS; i++) tapes[i / 2][i % 2].pcm = calloc(TAPE * FRAMES * 2, sizeof(float)); // 38 Mo en tout, jamais libérés
     while (!stopping) {
         for (; seen_notes != notes; seen_notes++) say(VISE_LOG_INFO, "[VI Ringtones] notification du jeu remplacee");
+        if (pad_seen == 1) { // 2 : déjà dit
+            pad_seen = 2;
+            say(VISE_LOG_INFO, "[VI Ringtones] haut-parleur de la manette : canal trouve");
+        }
         if (rescues != saved_rings) {
             saved_rings = rescues;
             int id = (int)order_ring;
@@ -723,8 +785,10 @@ static DWORD WINAPI run(void *unused) {
             if (!WritePrivateProfileStringW(L"Audio", CHOICE[p], on ? L"1" : L"0", config))
                 say(VISE_LOG_WARN, "[VI Ringtones] choix non enregistre dans config.ini");
         }
+        if (turned && (int)(GetTickCount() - (DWORD)turned) > 1000) save_volumes(); // pas une écriture par appui
         Sleep(20);
     }
+    if (turned) save_volumes();
     return 0;
 }
 
@@ -747,7 +811,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *h, vise_plugin_info_v1 *info) {
     static const uint8_t EVENT[] = {0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xec,0x28,0x48,0x8d,0x71,0x08,0x49,0x89,0xce};
     if (!h || !info || h->abi_major != VISE_ABI_MAJOR || h->size < sizeof *h || !h->register_hook || !h->target_image)
         return VISE_ERR_ABI_MISMATCH;
-    *info = (vise_plugin_info_v1){sizeof *info, VISE_ABI_MAJOR, VISE_ABI_MINOR, VIEW("VI Ringtones"), VIEW("1.0.0"), VIEW("Litchy")};
+    *info = (vise_plugin_info_v1){sizeof *info, VISE_ABI_MAJOR, VISE_ABI_MINOR, VIEW("VI Ringtones"), VIEW("1.1.1"), VIEW("Litchy")};
     api = h;
     vise_target_image_info_v1 game = {.size = sizeof game};
     if (h->target_image(h->ctx, &game) != VISE_OK || game.coff_timestamp != GAME_STAMP) {
@@ -794,7 +858,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *h, vise_plugin_info_v1 *info) {
     keyboard = CreateThread(NULL, 0, watch_keys, NULL, 0, NULL);
     if (!worker || !keyboard) { stop_threads(); return VISE_ERR_INTERNAL; } // VISE retire les hooks d'un plugin refusé
     SetThreadPriority(worker, THREAD_PRIORITY_BELOW_NORMAL);
-    say(VISE_LOG_INFO, "[VI Ringtones] 1.0.0 prete : pave 9 = sonnerie personnalisee oui/non");
+    say(VISE_LOG_INFO, "[VI Ringtones] 1.1.1 prete : pave 9 = sonnerie personnalisee oui/non");
     return VISE_OK;
 }
 
