@@ -24,6 +24,7 @@ VI Ringtones adds a new line to the in-game phone's ringtone menu. Pick it, and 
 ### 🎮 DualSense Speaker
 
 - With VODKA 0.9.2 or newer, your sounds also play on the controller's speaker, like the game's own ringtones.
+- **Can't hear the game's own ringtones in your headset anymore?** By default, VODKA 0.9.2 plays phone sounds on the controller only. In game, press **F10**, open the controller settings and set **Controller speaker** to both outputs.
 
 ### 🔊 Automatic Volume
 
@@ -95,7 +96,7 @@ Both volumes can also be changed in game from [Atlas Menu](https://github.com/Li
 
 Played on the developer's PC. Version 1.0.0 and earlier were played with VODKA 0.9.0 and VISE 0.9.1:
 
-- **Version 1.1.1:** automated tests only so far for the DualSense speaker. Version 1.1.0 was played with VODKA 0.9.2 and VISE 0.9.7, with the custom ringtone and Lucia.
+- **Version 1.1.1:** a short session with VODKA 0.9.2 and VISE 0.9.7, with Lucia: the custom ringtone played in the headset and on a DualSense connected by USB.
 - **Version 1.0.0:** the menu line, a game ringtone and the custom ringtone, with Lucia.
 - **Development versions:** the menu and custom ringtones with both characters, one incoming call with each, and text messages with Lucia.
 
