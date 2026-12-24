@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-24)
+
+- Your sounds take half as much memory: up to about 23 MB less with two one-minute ringtones.
+
 ## 1.1.1 (2026-12-23)
 
 - With VODKA 0.9.2 or newer, custom sounds also play on the DualSense speaker.

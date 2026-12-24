@@ -28,6 +28,7 @@
 #define TAPE 940 // blocs retenus par sonnerie du jeu : 5 s, un aperçu en dure 4
 #define HALF 94 // une demi-seconde, durée minimale à rejouer
 #define PATIENCE 64 // 0,34 s : une sonnerie du jeu démarre d'habitude en 0,2 s
+#define WHOLE 32767.0f // son plein en 16 bits
 #define DIRECT 0.5f // niveau dans la sortie générale, à régler à l'oreille
 
 // Relevé en jeu le 22/12/2026 (docs/essai-sonde-2026-12-22.log) ; noms déduits de l'ordre du menu.
@@ -51,9 +52,9 @@ static const vise_host_api_v1 *api;
 static uint8_t *image;
 static generate_fn generate;
 static const char *const NAMES[2] = {"Jason", "Lucia"};
-static float *volatile pcm[2]; // jamais libérés : le fil audio peut encore les lire
+static int16_t *volatile pcm[2]; // 16 bits : deux fois moins de mémoire ; jamais libérés : le fil audio peut encore les lire
 static uint32_t frames[2];
-static float *volatile note_pcm; // son des messages ; comme pcm, jamais libéré
+static int16_t *volatile note_pcm; // son des messages ; comme pcm, jamais libéré
 static uint32_t note_frames;
 static volatile float note_volume; // comme volume : lu par le fil audio, sans attente
 static volatile LONG notes;
@@ -146,9 +147,9 @@ static void replace(uint8_t *wp) {
     } else if (owner != id && tick - (uint32_t)last[owner] > GAP) InterlockedExchange(&owner, id);
     InterlockedExchange(&last[id], (LONG)tick);
     int mine = owner == id && !(bed_channels && tick - (uint32_t)bed_tick <= GAP); // sinon mix() le joue déjà
-    const float *src = pcm[tune[id]];
+    const int16_t *src = pcm[tune[id]];
     uint32_t length = frames[tune[id]];
-    float gain = volume * RINGS[id].part * powf(10, db / 20); // le jeu réappliquera -db
+    float gain = volume * RINGS[id].part * powf(10, db / 20) / WHOLE; // le jeu réappliquera -db
     uint32_t at = (uint32_t)((uint64_t)(tick - (uint32_t)started[id]) * FRAMES % length);
     for (int c = 0; c < 2; c++) {
         uint16_t slot = r16(wp + 8 + 2 * c);
@@ -179,7 +180,7 @@ static void mix_note(float *const dst[2]) {
     static uint32_t at = ~0u;
     if (played != notes) { played = notes; at = 0; }
     for (uint32_t k = 0; k < FRAMES && at < note_frames; k++, at++)
-        for (int c = 0; c < 2; c++) dst[c][k] += note_pcm[2 * at + c] * note_volume * DIRECT;
+        for (int c = 0; c < 2; c++) dst[c][k] += note_pcm[2 * at + c] * (note_volume * DIRECT / WHOLE);
 }
 static void mix(uint8_t *g) {
     static uint32_t begun;
@@ -218,13 +219,13 @@ static void mix(uint8_t *g) {
         level = to;
         return;
     }
-    const float *src = pcm[song];
+    const int16_t *src = pcm[song];
     uint32_t length = frames[song], i = (uint32_t)((uint64_t)(tick - begun) * FRAMES % length);
     float step = ((on ? volume * DIRECT : 0) - level) / FRAMES; // un bloc de fondu, sinon la coupure claque
     for (uint32_t k = 0; k < FRAMES; k++, i = i + 1 == length ? 0 : i + 1) {
         level += step;
-        dst[0][k] += src[2 * i] * level;
-        dst[1][k] += src[2 * i + 1] * level;
+        dst[0][k] += src[2 * i] * (level / WHOLE);
+        dst[1][k] += src[2 * i + 1] * (level / WHOLE);
     }
     level = on ? volume * DIRECT : 0;
 }
@@ -319,7 +320,7 @@ static void level(float *d, uint32_t n) {
     }
 }
 
-static HRESULT decode(const wchar_t *path, float **out, uint32_t *count) {
+static HRESULT decode(const wchar_t *path, int16_t **out, uint32_t *count) {
     IMFSourceReader *reader = NULL;
     IMFMediaType *type = NULL;
     float *data = NULL;
@@ -363,10 +364,14 @@ static HRESULT decode(const wchar_t *path, float **out, uint32_t *count) {
     size_t skip = 0, n = used / 8;
     while (n - skip > 4800 && fabsf(data[2 * skip]) < 0.003f && fabsf(data[2 * skip + 1]) < 0.003f) skip++;
     memmove(data, data + 2 * skip, (n - skip) * 8);
-    *out = data;
-    *count = (uint32_t)(n - skip);
-    level(data, *count);
-    if ((data = realloc(data, *count * 2 * sizeof(float)))) *out = data; // rend la place des 60 s non utilisées
+    n -= skip;
+    level(data, (uint32_t)n);
+    int16_t *small = malloc(n * 2 * sizeof *small);
+    if (small) for (size_t i = 0; i < 2 * n; i++) small[i] = (int16_t)lroundf(fmaxf(-1, fminf(1, data[i])) * WHOLE);
+    free(data);
+    if (!small) return E_OUTOFMEMORY;
+    *out = small;
+    *count = (uint32_t)n;
     return S_OK;
 }
 
@@ -376,7 +381,7 @@ static void say(vise_log_level_t level, const char *text) { api->log(api->ctx, l
 static void load_mp3(void) {
     wchar_t path[1200];
     char text[160];
-    float *data = NULL;
+    int16_t *data = NULL;
     UINT v = GetPrivateProfileIntW(L"Audio", L"Volume", 55, config);
     volume = (v > 100 ? 100 : v) / 100.0f;
     HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED), mf = MFStartup(MF_VERSION, MFSTARTUP_LITE);
@@ -400,7 +405,7 @@ static void load_mp3(void) {
         if (SUCCEEDED(hr)) {
             if (note_frames > NOTE_MAX) { // un morceau entier : 5 s, avec une fin en fondu
                 note_frames = NOTE_MAX;
-                for (uint32_t i = 0; i < 24000; i++) for (int c = 0; c < 2; c++) data[2 * (NOTE_MAX - 1 - i) + c] *= i / 24000.0f;
+                for (uint32_t i = 0; i < 24000; i++) for (int c = 0; c < 2; c++) data[2 * (NOTE_MAX - 1 - i) + c] = (int16_t)(data[2 * (NOTE_MAX - 1 - i) + c] * (int)i / 24000);
             }
             InterlockedExchangePointer((void *volatile *)&note_pcm, data);
             snprintf(text, sizeof text, "[VI Ringtones] Notification.mp3 charge : %.1f s, volume %u", note_frames / 48000.0, nv > 100 ? 100 : nv);
@@ -811,7 +816,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *h, vise_plugin_info_v1 *info) {
     static const uint8_t EVENT[] = {0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xec,0x28,0x48,0x8d,0x71,0x08,0x49,0x89,0xce};
     if (!h || !info || h->abi_major != VISE_ABI_MAJOR || h->size < sizeof *h || !h->register_hook || !h->target_image)
         return VISE_ERR_ABI_MISMATCH;
-    *info = (vise_plugin_info_v1){sizeof *info, VISE_ABI_MAJOR, VISE_ABI_MINOR, VIEW("VI Ringtones"), VIEW("1.1.1"), VIEW("Litchy")};
+    *info = (vise_plugin_info_v1){sizeof *info, VISE_ABI_MAJOR, VISE_ABI_MINOR, VIEW("VI Ringtones"), VIEW("1.1.2"), VIEW("Litchy")};
     api = h;
     vise_target_image_info_v1 game = {.size = sizeof game};
     if (h->target_image(h->ctx, &game) != VISE_OK || game.coff_timestamp != GAME_STAMP) {
@@ -858,7 +863,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *h, vise_plugin_info_v1 *info) {
     keyboard = CreateThread(NULL, 0, watch_keys, NULL, 0, NULL);
     if (!worker || !keyboard) { stop_threads(); return VISE_ERR_INTERNAL; } // VISE retire les hooks d'un plugin refusé
     SetThreadPriority(worker, THREAD_PRIORITY_BELOW_NORMAL);
-    say(VISE_LOG_INFO, "[VI Ringtones] 1.1.1 prete : pave 9 = sonnerie personnalisee oui/non");
+    say(VISE_LOG_INFO, "[VI Ringtones] 1.1.2 prete : pave 9 = sonnerie personnalisee oui/non");
     return VISE_OK;
 }
 

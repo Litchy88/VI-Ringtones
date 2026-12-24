@@ -1,4 +1,4 @@
-# 📱 VI Ringtones — v1.1.1
+# 📱 VI Ringtones — v1.1.2
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20our%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/y5n4WAd8M)
 
@@ -52,7 +52,7 @@ On another game build, the mod stays inactive and says so in `vise.log`.
 
 ## 📥 Installation
 
-1. Download `VI-Ringtones-1.1.1.zip` from the [Releases](https://github.com/Litchy88/VI-Ringtones/releases) section.
+1. Download `VI-Ringtones-1.1.2.zip` from the [Releases](https://github.com/Litchy88/VI-Ringtones/releases) section.
 2. Close the game and VODKA completely.
 3. Extract the archive and copy the `plugins` folder into your main VODKA directory, next to `vodka.exe`.
 4. Put your MP3 files in `plugins/VI_Ringtones/Audio`, with these exact names:
@@ -96,6 +96,7 @@ Both volumes can also be changed in game from [Atlas Menu](https://github.com/Li
 
 Played on the developer's PC. Version 1.0.0 and earlier were played with VODKA 0.9.0 and VISE 0.9.1:
 
+- **Version 1.1.2:** several sessions with VODKA 0.9.2 and VISE 0.9.7, with Lucia: the custom ringtone was selected and played in the phone menu, with no error in the log. Incoming calls and text messages were not checked again.
 - **Version 1.1.1:** a short session with VODKA 0.9.2 and VISE 0.9.7, with Lucia: the custom ringtone played in the headset and on a DualSense connected by USB.
 - **Version 1.0.0:** the menu line, a game ringtone and the custom ringtone, with Lucia.
 - **Development versions:** the menu and custom ringtones with both characters, one incoming call with each, and text messages with Lucia.
